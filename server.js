@@ -1,10 +1,28 @@
 const http = require('node:http');
 const fs = require('node:fs');
-const { randomUUID, randomBytes } = require('node:crypto');
+const { randomUUID, randomInt, randomBytes } = require('node:crypto');
 const QRCode = require('./qr');
 const page = fs.readFileSync(__dirname + '/index.html');
 const rooms = new Map();
 const lifetime = 6 * 3600000;
+function closeRoom(room) {
+  const players = [];
+  for (const id of room.order.keys()) {
+    if (room.players.has(id)) players.push({...room.players.get(id), joinRank:players.length+1});
+  }
+  room.seats = players;
+  room.phase = 'closed';
+  if (!players.length) return;
+  const requested = room.startMode==='random' ? randomInt(players.length)+1 : room.rank;
+  const startRank = requested<=players.length ? requested : 1;
+  if (room.seating==='random') {
+    for (let i=players.length-1; i>0; i--) {
+      const j=randomInt(i+1);
+      [players[i],players[j]]=[players[j],players[i]];
+    }
+  }
+  room.first=players.findIndex(player=>player.joinRank===startRank);
+}
 function expire() {
   for (const [id, room] of rooms) if (Date.now() - room.created > lifetime) rooms.delete(id);
 }
@@ -40,7 +58,11 @@ http.createServer(async(req,res)=>{
     if(post && url.pathname==='/rooms'){
       if(![1,3].includes(data.minutes)) fail('請選擇 1 或 3 分鐘');
       const id=randomBytes(8).toString('hex');
-      rooms.set(id,{created:Date.now(),owner:user,order:new Map([[user,0]]),minutes:data.minutes,phase:'waiting',players:new Map()});
+      const {seating='joined',direction='cw',startMode='first'}=data;
+      const rank=startMode==='rank'?data.rank:1;
+      if(!['joined','random'].includes(seating)||!['cw','ccw'].includes(direction)||
+        !['first','rank','random'].includes(startMode)||!Number.isSafeInteger(rank)||rank<1) fail('請確認房間設定，順位須為正整數');
+      rooms.set(id,{seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map([[user,0]]),minutes:data.minutes,phase:'waiting',players:new Map()});
       return send({id});
     }
     const match=/^\/rooms\/([0-9a-f]{16})(?:\/(qr|start|vote|spin))?$/.exec(url.pathname);
@@ -49,7 +71,7 @@ http.createServer(async(req,res)=>{
     const action=match[2],host=room.owner===user;
     if(!post && !action && room.phase==='open' && !room.order.has(user)) room.order.set(user,room.order.size);
     if(!post && !action && room.phase==='waiting' && !room.order.has(user)) room.order.set(user,room.order.size);
-    if(room.phase==='open' && Date.now()>=room.end) room.phase='closed';
+    if(room.phase==='open' && Date.now()>=room.end) closeRoom(room);
     if(!post && action==='qr'){
       const address=url.searchParams.get('url')||'';
       if(address.length>350 || !/^https?:\/\//.test(address)) fail('網址錯誤');
@@ -64,15 +86,12 @@ http.createServer(async(req,res)=>{
         if(!room.order.has(user)) room.order.set(user,room.order.size);
         if(!room.players.has(user)) room.players.set(user,{name,value:data.value});
       }else if(action==='spin' && room.phase==='closed'){
-        if(!Number.isInteger(data.first)||data.first<0||data.first>=room.players.size) fail('請選擇起點');
-        const direction=data.direction??'cw';
-        if(!['cw','ccw'].includes(direction)) fail('請選擇旋轉方向');
-        room.direction=direction;
-        room.first=data.first;room.spinAt=Date.now()+1200;room.phase='spin';
+        if(!room.players.size) fail('本輪無人出指');
+        room.spinAt=Date.now()+1200;room.phase='spin';
       }else fail('此階段無法執行這個操作。',409);
     }else if(action || req.method!=='GET') fail('無效操作');
     const reveal=['closed','spin'].includes(room.phase);
     send({host,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
-      mine:room.players.get(user),players:reveal?[...room.order.keys()].filter(key=>room.players.has(key)).map(key=>room.players.get(key)):[],first:room.first,direction:room.direction,spinAt:room.spinAt});
+      mine:room.players.get(user),seating:room.seating,startMode:room.startMode,rank:room.rank,players:reveal?room.seats:[],first:room.first,direction:room.direction,spinAt:room.spinAt});
   }catch(e){send({error:e.status?e.message:'無法處理要求，請稍後再試。'},'application/json',e.status||400);}
 }).listen(process.env.PORT||3000,'0.0.0.0');

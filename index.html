@@ -1,11 +1,12 @@
 <!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>數指轉盤</title><style>
 *{box-sizing:border-box}body{margin:0;color:#233e34;background:#f5f0e5;font:17px/1.55 system-ui,sans-serif}main{width:min(100%,540px);margin:auto;padding:32px 18px}h1{margin:0 0 16px;font-size:2.4rem;letter-spacing:.08em}h2{font-size:1.2rem;margin:0 0 12px}section,details{border:1px solid #d9d3c4;background:#fffdf6;padding:18px;border-radius:18px;margin-bottom:14px}button,input,select{font:inherit;padding:9px;border:1px solid #acae9d;border-radius:8px;max-width:100%}button{background:#22513e;color:white;cursor:pointer}button:disabled{opacity:.5}form>*{margin:4px 0}label{display:block}#invite{width:100%;margin:10px 0}img{display:block;width:160px;margin:8px auto}canvas{width:100%;height:auto}#timer,#result{font-weight:bold;color:#8d4728}#err{color:#93361c}a{color:#235640}li.current{background:#f6d795}ol{padding-left:2em}p{margin:8px 0}small{color:#55675a}
-.dial{position:relative}.dial canvas{display:block}#needle{position:absolute;inset:0;pointer-events:none}#needle:before{content:"";position:absolute;left:47%;width:6%;top:23%;height:29%;background:#224736;clip-path:polygon(50% 0,100% 100%,0 100%)}#needle:after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#224736}</style><main><h1>數指轉盤</h1>
-<section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="3">3 分鐘</option></select></label><p><button id="create">建立房間</button></p></section>
+.dial{position:relative}.dial canvas{display:block}#needle{position:absolute;inset:0;pointer-events:none}#needle:before{content:"";position:absolute;left:47%;width:6%;top:23%;height:29%;background:#224736;clip-path:polygon(50% 0,100% 100%,0 100%)}#needle:after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#224736}#home label{margin:12px 0}#rank{width:7em}</style><main><h1>數指轉盤</h1>
+<section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="3">3 分鐘</option></select></label><label>轉盤座位 <select id="seating"><option value="joined">按照加入順序</option><option value="random">亂數隨機順序</option></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><label>起數人 <select id="startMode"><option value="first">第一順位加入的人</option><option value="rank">指定加入順位</option><option value="random">隨機抽一位參加者</option></select></label>
+<div id="rankBox" hidden><label>第幾順位 <input id="rank" type="number" min="1" step="1" value="1" required></label><small>只計已出指者。若人數不足，從第一順位開始。</small></div><p><button id="create">建立房間</button></p></section>
 <div id="game" hidden><details id="share"><summary>邀請朋友加入</summary><img id="qr" alt="房間 QR Code"><input readonly id="invite" aria-label="房間連結"><button id="copy">複製房間連結</button></details>
-<section><h2 id="phase"></h2><p id="timer"></p><p id="count"></p><button hidden id="start">開始倒數</button>
+<section><h2 id="phase"></h2><p id="timer"></p><p id="rules"></p><p id="count"></p><button hidden id="start">開始倒數</button>
 <form hidden id="vote"><label>你的暱稱 <input id="nick" required maxlength="20" autocomplete="nickname"></label><label>你的出指 <select id="value"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><button>送出</button></form><p id="mine"></p></section>
-<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><label>從誰開始 <select id="first"></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><button>開始數指</button></form><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
+<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><button>開始數指</button></form><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
 <script>
 const $=id=>document.getElementById(id), id=new URLSearchParams(location.search).get('room'),base='/rooms/'+id;
 let state,delta=0,busy=false,revision=0,boardKey='',lastIndex=-2;
@@ -14,7 +15,8 @@ async function api(path,body){
  const value=await res.json();if(!res.ok)throw Error(value.error);return value;
 }
 function showError(e){$('err').textContent=e.message}
-$('create').onclick=async()=>{try{$('create').disabled=true;const r=await api('/rooms',{minutes:Number($('minutes').value)});location.search='?room='+r.id}catch(e){showError(e);$('create').disabled=false}};
+$('startMode').onchange=()=>{$('rankBox').hidden=$('startMode').value!=='rank'};
+$('create').onclick=async()=>{try{if($('startMode').value==='rank'&&!$('rank').reportValidity())return;$('create').disabled=true;const r=await api('/rooms',{minutes:Number($('minutes').value),seating:$('seating').value,direction:$('direction').value,startMode:$('startMode').value,rank:Number($('rank').value)});location.search='?room='+r.id}catch(e){showError(e);$('create').disabled=false}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('copy').textContent='已複製'}catch{$('invite').select();$('copy').textContent='請複製已選取的連結'}};
 async function act(action,body){
  if(busy)return;busy=true;revision++;
@@ -22,10 +24,17 @@ async function act(action,body){
 }
 $('start').onclick=()=>act('start',{});
 $('vote').onsubmit=e=>{e.preventDefault();act('vote',{name:$('nick').value,value:Number($('value').value)})};
-$('spin').onsubmit=e=>{e.preventDefault();act('spin',{first:Number($('first').value),direction:$('direction').value})};
+$('spin').onsubmit=e=>{e.preventDefault();act('spin',{})};
 function apply(s){
  state=s;delta=s.now-Date.now();
  $('phase').textContent={waiting:'等待開始',open:'開放出指',closed:'已封盤',spin:'本輪數指'}[s.phase];
+ const order=s.seating==='random'?'隨機座位':'依加入順序排位';
+ const start=s.startMode==='random'?'隨機起數':'第 '+s.rank+' 順位起數';
+ $('rules').textContent=[order,s.direction==='cw'?'↻ 順時針':'↺ 逆時針',start].join(' · ');
+ if(s.players.length){
+  const who=s.players[s.first];
+  $('rules').textContent+='｜'+(s.rank>s.count?'人數不足，改由':'從')+who.name+'（加入順位 '+who.joinRank+'）開始';
+ }
  $('count').textContent='已有 '+s.count+' 人出指';
  $('start').hidden=!(s.host&&s.phase==='waiting');
  $('vote').hidden=s.phase!=='open'||!!s.mine;
@@ -35,7 +44,7 @@ function apply(s){
  if(s.phase==='closed'&&!s.count)$('mine').textContent='本輪無人出指，請回首頁開新房。';
  if(s.players.length && boardKey!==JSON.stringify(s.players)){
   boardKey=JSON.stringify(s.players);s.players.forEach((p,i)=>{
-   $('first').add(new Option((i+1)+' · '+p.name,i));const li=document.createElement('li');li.textContent=p.name+'　'+p.value+' 指';$('list').append(li);
+   const li=document.createElement('li');li.textContent=p.name+'　'+p.value+' 指（加入順位 '+p.joinRank+'）';$('list').append(li);
   });
  }
  tick();
@@ -61,7 +70,7 @@ function tick(){
  if(s.phase==='spin'){
   if(!frame) animate();
  }else{
-  const first=Number($('first').value);draw(first);
+  const first=s.first;draw(first);
   $('needle').style.transform='rotate('+(360*first/s.count)+'deg)';
   $('result').textContent='共 '+total+' 指，起點算第 1 下。';
  }
