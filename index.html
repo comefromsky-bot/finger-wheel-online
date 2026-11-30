@@ -1,13 +1,13 @@
 <!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>數指轉盤</title><style>
 *{box-sizing:border-box}body{margin:0;color:#233e34;background:#f5f0e5;font:17px/1.55 system-ui,sans-serif}main{width:min(100%,540px);margin:auto;padding:32px 18px}h1{margin:0 0 16px;font-size:2.4rem;letter-spacing:.08em}h2{font-size:1.2rem;margin:0 0 12px}section,details{border:1px solid #d9d3c4;background:#fffdf6;padding:18px;border-radius:18px;margin-bottom:14px}button,input,select{font:inherit;padding:9px;border:1px solid #acae9d;border-radius:8px;max-width:100%}button{background:#22513e;color:white;cursor:pointer}button:disabled{opacity:.5}form>*{margin:4px 0}label{display:block}#invite{width:100%;margin:10px 0}img{display:block;width:160px;margin:8px auto}canvas{width:100%;height:auto}#timer,#result{font-weight:bold;color:#8d4728}#err{color:#93361c}a{color:#235640}li.current{background:#f6d795}ol{padding-left:2em}p{margin:8px 0}small{color:#55675a}
-.dial{position:relative}.dial canvas{display:block}#needle{position:absolute;inset:0;pointer-events:none}#needle:before{content:"";position:absolute;left:47%;width:6%;top:23%;height:29%;background:#224736;clip-path:polygon(50% 0,100% 100%,0 100%)}#needle:after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#224736}#home label{margin:12px 0}#rank{width:7em}#confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}#confetti i{position:absolute;top:-14px;width:8px;height:13px;border-radius:2px;animation:fall 1.7s ease-in both}@keyframes fall{from{transform:translateY(0) rotate(0)}to{top:102%;transform:translateX(var(--drift)) rotate(540deg)}}.winner{font-weight:700;box-shadow:inset 4px 0 #b96c14}</style><main><h1>數指轉盤</h1>
+.dial{position:relative}.dial canvas{display:block}#needle{position:absolute;inset:0;pointer-events:none}#needle:before{content:"";position:absolute;left:47%;width:6%;top:23%;height:29%;background:#224736;clip-path:polygon(50% 0,100% 100%,0 100%)}#needle:after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#224736}#home label{margin:12px 0}#rank{width:7em}#winnerFireworks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1000}.winner{font-weight:700;box-shadow:inset 4px 0 #b96c14}</style><main><h1>數指轉盤</h1>
 <section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><label>抽獎獎項 <select id="prize"><option value="一條龍">1. 一條龍</option><option value="100英鎊">2. 100英鎊</option><option value="100歐元">3. 100歐元</option><option value="100美金">4. 100美金</option><option value="櫻花鉤吻鮭">5. 櫻花鉤吻鮭</option><option value="四個小朋友">6. 四個小朋友</option><option value="other">7. 其他</option></select></label>
 <div id="customPrizeBox" hidden><label>自訂獎項 <input id="customPrize" maxlength="80" placeholder="請填入獎項名稱" required></label></div><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3">3 分鐘</option><option value="5">5 分鐘</option><option value="10">10 分鐘</option></select></label><label>轉盤座位 <select id="seating"><option value="joined">按照加入順序</option><option value="random">亂數隨機順序</option></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><label>起數人 <select id="startMode"><option value="first">第一順位加入的人</option><option value="rank">指定加入順位</option><option value="random">隨機抽一位參加者</option></select></label>
 <div id="rankBox" hidden><label>第幾順位 <input id="rank" type="number" min="1" step="1" value="1" required></label><small>只計已出指者。若人數不足，從第一順位開始。</small></div><p><button id="create">建立房間</button></p></section>
 <div id="game" hidden><details id="share"><summary>邀請朋友加入</summary><img id="qr" alt="房間 QR Code"><input readonly id="invite" aria-label="房間連結"><button id="copy">複製房間連結</button></details>
 <section><h2 id="phase"></h2><p id="roomPrize"></p><p id="timer"></p><p id="rules"></p><p id="count"></p><button hidden id="start">開始倒數</button>
 <form hidden id="vote"><label>你的暱稱 <input id="nick" required maxlength="20" autocomplete="nickname"></label><label>你的出指 <select id="value"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><button>送出</button></form><p id="mine"></p></section>
-<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div><div id="confetti" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><label>轉盤播放清單（房主裝置）<select id="music"><option value="victory">Countdown to Victory</option><option value="jackpot">Countdown to Jackpot</option><option value="">不播放音樂</option></select></label><button>開始數指</button></form><p id="musicStatus" role="status"></p><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
+<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><label>轉盤播放清單（房主裝置）<select id="music"><option value="victory">Countdown to Victory</option><option value="jackpot">Countdown to Jackpot</option><option value="">不播放音樂</option></select></label><button>開始數指</button></form><p id="musicStatus" role="status"></p><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
 <script>
 const $=id=>document.getElementById(id), id=new URLSearchParams(location.search).get('room'),base='/rooms/'+id;
 let state,delta=0,busy=false,revision=0,boardKey='',lastIndex=-2;
@@ -145,18 +145,54 @@ function position(first,count,total,direction,elapsed){
 }
 
 let celebrated=false;
-function showerWinner(){
+function launchWinnerFireworks(){
  if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const layer=$('confetti'), colors=['#db6345','#efae3b','#31896d','#7286ca','#ce679d'];
- for(let i=0;i<44;i++){
-  const bit=document.createElement('i');
-  bit.style.left=(5+Math.random()*90)+'%';
-  bit.style.background=colors[i%colors.length];
-  bit.style.setProperty('--drift',(Math.random()*90-45)+'px');
-  bit.style.animationDelay=(Math.random()*.25)+'s';
-  layer.append(bit);
+ const canvas=document.createElement('canvas');
+ canvas.id='winnerFireworks';
+ canvas.setAttribute('aria-hidden','true');
+ document.body.append(canvas);
+ const ctx=canvas.getContext('2d');
+ if(!ctx){canvas.remove();return}
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ const scale=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);ctx.scale(scale,scale);
+ const size=Math.min(w,h);
+ const bursts=[[0,.5,.35,42],[.52,.22,.48,185],[.94,.78,.38,324],[1.48,.46,.25,260],[2.05,.66,.47,24]];
+ const shows=bursts.map(([time,x,y,hue])=>({
+  time,x:x*w,y:y*h,hue,
+  sparks:Array.from({length:88},(_,i)=>({
+   angle:2*Math.PI*(i+Math.random()*.7)/88,
+   radius:size*(.19+.23*Math.random()),color:'hsl('+((hue+i%4*9)%360)+' 95% '+(55+i%3*12)+'%)'
+  }))
+ }));
+ const start=performance.now();
+ function paint(now){
+  const elapsed=(now-start)/1000;
+  if(elapsed>=4.4||document.hidden){canvas.remove();return}
+  ctx.clearRect(0,0,w,h);
+  for(const burst of shows){
+   const age=elapsed-burst.time;
+   if(age<0||age>2.25)continue;
+   const lift=.48;
+   if(age<lift){
+    const y=h+(burst.y-h)*(1-(1-age/lift)**2);
+    ctx.globalAlpha=.9;ctx.strokeStyle='#ffb03c';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(burst.x,y);ctx.lineTo(burst.x,y+size*.045);ctx.stroke();continue;
+   }
+   const t=age-lift,tail=Math.max(0,t-.09);
+   ctx.globalAlpha=Math.min(1,(2.25-age)/.6);
+   ctx.lineWidth=Math.max(1.6,size*.004);ctx.lineCap='round';
+   for(const spark of burst.sparks){
+    const dx=Math.cos(spark.angle)*spark.radius,dy=Math.sin(spark.angle)*spark.radius;
+    const prev=1-Math.exp(-2.4*tail),next=1-Math.exp(-2.4*t);
+    ctx.strokeStyle=spark.color;ctx.beginPath();
+    ctx.moveTo(burst.x+dx*prev,burst.y+dy*prev+size*.055*tail*tail);
+    ctx.lineTo(burst.x+dx*next,burst.y+dy*next+size*.055*t*t);ctx.stroke();
+   }
+  }
+  requestAnimationFrame(paint);
  }
- setTimeout(()=>layer.replaceChildren(),2100);
+ requestAnimationFrame(paint);
 }
 
 function animate(){
@@ -173,7 +209,7 @@ function animate(){
  if(Date.now()+delta>=s.spinAt && pos.step===total && !celebrated){
   celebrated=true;
   $('list').children[pos.index].classList.add('winner');
-  showerWinner();
+  launchWinnerFireworks();
  }
  if(pos.step<total)frame=requestAnimationFrame(animate);
 }
