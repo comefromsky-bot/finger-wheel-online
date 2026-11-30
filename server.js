@@ -65,11 +65,14 @@ http.createServer(async(req,res)=>{
         if(!room.players.has(user)) room.players.set(user,{name,value:data.value});
       }else if(action==='spin' && room.phase==='closed'){
         if(!Number.isInteger(data.first)||data.first<0||data.first>=room.players.size) fail('請選擇起點');
+        const direction=data.direction??'cw';
+        if(!['cw','ccw'].includes(direction)) fail('請選擇旋轉方向');
+        room.direction=direction;
         room.first=data.first;room.spinAt=Date.now()+1200;room.phase='spin';
       }else fail('此階段無法執行這個操作。',409);
     }else if(action || req.method!=='GET') fail('無效操作');
     const reveal=['closed','spin'].includes(room.phase);
     send({host,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
-      mine:room.players.get(user),players:reveal?[...room.order.keys()].filter(key=>room.players.has(key)).map(key=>room.players.get(key)):[],first:room.first,spinAt:room.spinAt});
+      mine:room.players.get(user),players:reveal?[...room.order.keys()].filter(key=>room.players.has(key)).map(key=>room.players.get(key)):[],first:room.first,direction:room.direction,spinAt:room.spinAt});
   }catch(e){send({error:e.status?e.message:'無法處理要求，請稍後再試。'},'application/json',e.status||400);}
 }).listen(process.env.PORT||3000,'0.0.0.0');

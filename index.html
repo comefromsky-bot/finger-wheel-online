@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>數指轉盤</title><style>
 *{box-sizing:border-box}body{margin:0;color:#233e34;background:#f5f0e5;font:17px/1.55 system-ui,sans-serif}main{width:min(100%,540px);margin:auto;padding:32px 18px}h1{margin:0 0 16px;font-size:2.4rem;letter-spacing:.08em}h2{font-size:1.2rem;margin:0 0 12px}section,details{border:1px solid #d9d3c4;background:#fffdf6;padding:18px;border-radius:18px;margin-bottom:14px}button,input,select{font:inherit;padding:9px;border:1px solid #acae9d;border-radius:8px;max-width:100%}button{background:#22513e;color:white;cursor:pointer}button:disabled{opacity:.5}form>*{margin:4px 0}label{display:block}#invite{width:100%;margin:10px 0}img{display:block;width:160px;margin:8px auto}canvas{width:100%;height:auto}#timer,#result{font-weight:bold;color:#8d4728}#err{color:#93361c}a{color:#235640}li.current{background:#f6d795}ol{padding-left:2em}p{margin:8px 0}small{color:#55675a}
-</style><main><h1>數指轉盤</h1>
-<section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後順時針數，看看最後指到誰。</p><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="3">3 分鐘</option></select></label><p><button id="create">建立房間</button></p></section>
+.dial{position:relative}.dial canvas{display:block}#needle{position:absolute;inset:0;pointer-events:none}#needle:before{content:"";position:absolute;left:47%;width:6%;top:23%;height:29%;background:#224736;clip-path:polygon(50% 0,100% 100%,0 100%)}#needle:after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#224736}</style><main><h1>數指轉盤</h1>
+<section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="3">3 分鐘</option></select></label><p><button id="create">建立房間</button></p></section>
 <div id="game" hidden><details id="share"><summary>邀請朋友加入</summary><img id="qr" alt="房間 QR Code"><input readonly id="invite" aria-label="房間連結"><button id="copy">複製房間連結</button></details>
 <section><h2 id="phase"></h2><p id="timer"></p><p id="count"></p><button hidden id="start">開始倒數</button>
 <form hidden id="vote"><label>你的暱稱 <input id="nick" required maxlength="20" autocomplete="nickname"></label><label>你的出指 <select id="value"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><button>送出</button></form><p id="mine"></p></section>
-<section hidden id="board"><h2>本輪轉盤</h2><canvas width="800" height="800" aria-label="順時針數指轉盤"></canvas><p id="result" aria-live="polite"></p><form hidden id="spin"><label>從誰開始 <select id="first"></select></label><button>開始數指</button></form><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
+<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><label>從誰開始 <select id="first"></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><button>開始數指</button></form><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
 <script>
 const $=id=>document.getElementById(id), id=new URLSearchParams(location.search).get('room'),base='/rooms/'+id;
 let state,delta=0,busy=false,revision=0,boardKey='',lastIndex=-2;
@@ -22,7 +22,7 @@ async function act(action,body){
 }
 $('start').onclick=()=>act('start',{});
 $('vote').onsubmit=e=>{e.preventDefault();act('vote',{name:$('nick').value,value:Number($('value').value)})};
-$('spin').onsubmit=e=>{e.preventDefault();act('spin',{first:Number($('first').value)})};
+$('spin').onsubmit=e=>{e.preventDefault();act('spin',{first:Number($('first').value),direction:$('direction').value})};
 function apply(s){
  state=s;delta=s.now-Date.now();
  $('phase').textContent={waiting:'等待開始',open:'開放出指',closed:'已封盤',spin:'本輪數指'}[s.phase];
@@ -51,7 +51,7 @@ function draw(index){
   c.fillText(n<=8&&p.name.length<=4?p.name:String(i+1),265*Math.cos(a),265*Math.sin(a),Math.min(210,1400/n));
   $('list').children[i].classList.toggle('current',i===index);
  });
- c.rotate(index*angle);c.beginPath();c.moveTo(0,-195);c.lineTo(24,10);c.lineTo(-24,10);c.closePath();c.fillStyle='#224736';c.fill();c.beginPath();c.arc(0,0,34,0,2*Math.PI);c.fill();c.restore();
+ c.restore();
 }
 function tick(){
  if(!state)return;const s=state,now=Date.now()+delta;
@@ -59,10 +59,34 @@ function tick(){
  if(!s.players.length)return;
  const total=s.players.reduce((v,p)=>v+p.value,0);
  if(s.phase==='spin'){
-  const step=Math.max(1,Math.min(total,1+Math.floor((now-s.spinAt)/320)));
-  const index=(s.first+step-1)%s.count;draw(index);
-  $('result').textContent=(step===total?'最後指到':'第 '+step+' 下 · ')+s.players[index].name+'（共 '+total+' 指）';
- }else{draw(Number($('first').value));$('result').textContent='共 '+total+' 指，起點算第 1 下。';}
+  if(!frame) animate();
+ }else{
+  const first=Number($('first').value);draw(first);
+  $('needle').style.transform='rotate('+(360*first/s.count)+'deg)';
+  $('result').textContent='共 '+total+' 指，起點算第 1 下。';
+ }
+}
+let frame=0,lastProgress=0;
+function position(first,count,total,direction,elapsed){
+ const progress=Math.max(0,Math.min(total-1,elapsed/460));
+ const landed=Math.floor(progress), fraction=progress-landed;
+ const sign=direction==='ccw'?-1:1;
+ const eased=fraction*fraction*(3-2*fraction);
+ const index=((first+sign*landed)%count+count)%count;
+ return {progress,index,angle:(first+sign*(landed+eased))*360/count,step:landed+1};
+}
+function animate(){
+ frame=0;
+ const s=state,total=s.players.reduce((sum,p)=>sum+p.value,0);
+ const elapsed=Math.max(lastProgress*460,Date.now()+delta-s.spinAt);
+ const pos=position(s.first,s.count,total,s.direction,elapsed);
+ lastProgress=pos.progress;
+ draw(pos.index);
+ $('needle').style.transform='rotate('+pos.angle+'deg)';
+ const dir=s.direction==='ccw'?'↺ 逆時針':'↻ 順時針';
+ const message=dir+' · '+(pos.step===total?'最後指到':'第 '+pos.step+' 下 · ')+s.players[pos.index].name+'（共 '+total+' 指）';
+ if($('result').textContent!==message)$('result').textContent=message;
+ if(pos.step<total)frame=requestAnimationFrame(animate);
 }
 async function refresh(){
  const rev=revision;
