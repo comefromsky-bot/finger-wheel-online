@@ -6,7 +6,7 @@
 <div id="game" hidden><details id="share"><summary>邀請朋友加入</summary><img id="qr" alt="房間 QR Code"><input readonly id="invite" aria-label="房間連結"><button id="copy">複製房間連結</button></details>
 <section><h2 id="phase"></h2><p id="timer"></p><p id="rules"></p><p id="count"></p><button hidden id="start">開始倒數</button>
 <form hidden id="vote"><label>你的暱稱 <input id="nick" required maxlength="20" autocomplete="nickname"></label><label>你的出指 <select id="value"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><button>送出</button></form><p id="mine"></p></section>
-<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div><div id="confetti" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><button>開始數指</button></form><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
+<section hidden id="board"><h2>本輪轉盤</h2><div class="dial"><canvas width="800" height="800" aria-label="數指轉盤"></canvas><div id="needle" aria-hidden="true"></div><div id="confetti" aria-hidden="true"></div></div><p id="result" aria-live="polite"></p><form hidden id="spin"><label>轉盤播放清單（房主裝置）<select id="music"><option value="victory">Countdown to Victory</option><option value="jackpot">Countdown to Jackpot</option><option value="">不播放音樂</option></select></label><button>開始數指</button></form><p id="musicStatus" role="status"></p><ol id="list"></ol></section><a href="/">回首頁開新房</a></div><p id="err" role="alert"></p></main>
 <script>
 const $=id=>document.getElementById(id), id=new URLSearchParams(location.search).get('room'),base='/rooms/'+id;
 let state,delta=0,busy=false,revision=0,boardKey='',lastIndex=-2;
@@ -24,7 +24,52 @@ async function act(action,body){
 }
 $('start').onclick=()=>act('start',{});
 $('vote').onsubmit=e=>{e.preventDefault();act('vote',{name:$('nick').value,value:Number($('value').value)})};
-$('spin').onsubmit=e=>{e.preventDefault();act('spin',{})};
+const tracks=['victory','jackpot'];
+let audioEngine,chosenTrack,preparedSpin;
+const buffers=new Map();
+function loadTrack(track){
+ if(!buffers.has(track)){
+  buffers.set(track,fetch('/music/'+track+'.mp3').then(response=>{
+   if(!response.ok)throw Error();
+   return response.arrayBuffer();
+  }).then(bytes=>audioEngine.decodeAudioData(bytes)).catch(error=>{buffers.delete(track);throw error}));
+ }
+ return buffers.get(track);
+}
+async function scheduleMusic(s){
+ if(!chosenTrack||preparedSpin===s.spinAt)return;
+ preparedSpin=s.spinAt;
+ const order=[chosenTrack,...tracks.filter(track=>track!==chosenTrack)];
+ const finish=s.spinAt+(s.players.reduce((sum,p)=>sum+p.value,0)-1)*460;
+ try{
+  let cursor=s.spinAt,i=0;
+  while(cursor<finish){
+   const buffer=await loadTrack(order[i++%order.length]);
+   const now=Date.now()+delta;
+   if(now>=finish||document.hidden)return;
+   const begin=Math.max(cursor,now),end=Math.min(finish,cursor+buffer.duration*1000);
+   if(end>begin){
+    const source=audioEngine.createBufferSource();source.buffer=buffer;
+    source.connect(audioEngine.destination);
+    source.onended=()=>source.disconnect();
+    source.start(audioEngine.currentTime+Math.max(0,(begin-now)/1000),(begin-cursor)/1000,(end-begin)/1000);
+   }
+   cursor+=buffer.duration*1000;
+  }
+ }catch{$('musicStatus').textContent='這次無法播放音樂，轉盤仍會繼續。'}
+}
+$('spin').onsubmit=e=>{
+ e.preventDefault();if(busy)return;
+ chosenTrack=$('music').value;
+ if(chosenTrack){
+  try{
+   audioEngine ||= new (window.AudioContext||window.webkitAudioContext)();
+   audioEngine.resume().catch(()=>{$('musicStatus').textContent='此裝置未能啟用音樂。'});
+   loadTrack(chosenTrack).catch(()=>{});
+  }catch{chosenTrack='';$('musicStatus').textContent='此裝置未能啟用音樂。'}
+ }
+ act('spin',{});
+};
 function apply(s){
  state=s;delta=s.now-Date.now();
  $('phase').textContent={waiting:'等待開始',open:'開放出指',closed:'已封盤',spin:'本輪數指'}[s.phase];
@@ -68,6 +113,7 @@ function tick(){
  if(!s.players.length)return;
  const total=s.players.reduce((v,p)=>v+p.value,0);
  if(s.phase==='spin'){
+  if(s.host)scheduleMusic(s);
   if(!frame) animate();
  }else{
   const first=s.first;draw(first);

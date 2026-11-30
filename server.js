@@ -3,6 +3,10 @@ const fs = require('node:fs');
 const { randomUUID, randomInt, randomBytes } = require('node:crypto');
 const QRCode = require('./qr');
 const page = fs.readFileSync(__dirname + '/index.html');
+const musicFiles=new Map([
+ ['/music/victory.mp3','Countdown to Victory.mp3'],
+ ['/music/jackpot.mp3','Countdown to Jackpot.mp3']
+]);
 const rooms = new Map();
 const lifetime = 6 * 3600000;
 function closeRoom(room) {
@@ -44,6 +48,11 @@ http.createServer(async(req,res)=>{
   try {
     const url=new URL(req.url,'http://localhost');
     if(req.method==='GET' && url.pathname==='/') return send(page,'text/html; charset=utf-8');
+    if(req.method==='GET' && musicFiles.has(url.pathname)){
+      const bytes=await fs.promises.readFile(__dirname+'/music/'+musicFiles.get(url.pathname));
+      res.writeHead(200,{'content-type':'audio/mpeg','content-length':bytes.length,'cache-control':'public, max-age=86400'});
+      return res.end(bytes);
+    }
     const post=req.method==='POST';
     let data={};
     if(post){
