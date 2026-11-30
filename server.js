@@ -14,6 +14,7 @@ function closeRoom(room) {
   for (const id of room.order.keys()) {
     if (room.players.has(id)) players.push({...room.players.get(id), joinRank:players.length+1});
   }
+  room.total=[...room.players.values()].reduce((sum,vote)=>sum+vote.value,0);
   room.seats = players;
   room.phase = 'closed';
   if (!players.length) return;
@@ -78,18 +79,21 @@ http.createServer(async(req,res)=>{
       const {seating='joined',direction='cw',startMode='first'}=data;
       const {hostParticipates=true}=data;
       if(typeof hostParticipates!=='boolean') fail('請選擇房主身分');
+      const hostRole=data.hostRole??(hostParticipates?'player':'controller');
+      if(!['player','controller','contributor'].includes(hostRole)) fail('請選擇房主身分');
       const rank=startMode==='rank'?data.rank:1;
       if(!['joined','random'].includes(seating)||!['cw','ccw'].includes(direction)||
         !['first','rank','random'].includes(startMode)||!Number.isSafeInteger(rank)||rank<1) fail('請確認房間設定，順位須為正整數');
-      rooms.set(id,{hostParticipates,prize:readPrize(data),seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map(hostParticipates?[[user,0]]:[]),minutes:data.minutes,phase:'waiting',players:new Map()});
+      rooms.set(id,{hostRole,prize:readPrize(data),seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map(hostRole==='player'?[[user,0]]:[]),minutes:data.minutes,phase:'waiting',players:new Map()});
       return send({id});
     }
     const match=/^\/rooms\/([0-9a-f]{16})(?:\/(qr|start|vote|spin))?$/.exec(url.pathname);
     const room=match && rooms.get(match[1]);
     if(!room) fail('找不到房間，請回首頁重新開房。',404);
     const action=match[2],host=room.owner===user;
-    const canVote=!host||room.hostParticipates;
-    if(!post && !action && canVote && ['open','waiting'].includes(room.phase) && !room.order.has(user)) room.order.set(user,room.order.size);
+    const canVote=!host||room.hostRole!=='controller';
+    const eligible=!host||room.hostRole==='player';
+    if(!post && !action && eligible && ['open','waiting'].includes(room.phase) && !room.order.has(user)) room.order.set(user,room.order.size);
     if(room.phase==='open' && Date.now()>=room.end) closeRoom(room);
     if(!post && action==='qr'){
       const address=url.searchParams.get('url')||'';
@@ -103,15 +107,16 @@ http.createServer(async(req,res)=>{
         if(!canVote) fail('房主本輪只擔任主控者',403);
         const name=String(data.name||'').trim();
         if(!name || name.length>20 || !Number.isInteger(data.value) || data.value<1 || data.value>5) fail('請輸入暱稱並選擇 1～5 指');
-        if(!room.order.has(user)) room.order.set(user,room.order.size);
+        if(eligible && !room.order.has(user)) room.order.set(user,room.order.size);
         if(!room.players.has(user)) room.players.set(user,{name,value:data.value});
       }else if(action==='spin' && room.phase==='closed'){
-        if(!room.players.size) fail('本輪無人出指');
+        if(!room.seats.length) fail('本輪無可抽獎人員');
         room.spinAt=Date.now()+1200;room.phase='spin';
       }else fail('此階段無法執行這個操作。',409);
     }else if(action || req.method!=='GET') fail('無效操作');
     const reveal=['closed','spin'].includes(room.phase);
-    send({host,hostParticipates:room.hostParticipates,prize:room.prize,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
+    const hostVote=room.hostRole==='contributor'?room.players.get(room.owner):undefined;
+    send({host,hostRole:room.hostRole,hostParticipates:room.hostRole!=='controller',votes:room.players.size,total:reveal?room.total:undefined,hostValue:reveal?hostVote?.value:undefined,prize:room.prize,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size-(hostVote?1:0),
       mine:room.players.get(user),seating:room.seating,startMode:room.startMode,rank:room.rank,players:reveal?room.seats:[],first:room.first,direction:room.direction,spinAt:room.spinAt});
   }catch(e){send({error:e.status?e.message:'無法處理要求，請稍後再試。'},'application/json',e.status||400);}
 }).listen(process.env.PORT||3000,'0.0.0.0');
