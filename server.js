@@ -27,6 +27,14 @@ function closeRoom(room) {
   }
   room.first=players.findIndex(player=>player.joinRank===startRank);
 }
+function readPrize(data){
+  const presets=["一條龍","100英鎊","100歐元","100美金","櫻花鉤吻鮭","四個小朋友"];
+  const choice=data.prize===undefined?presets[0]:data.prize;
+  if(presets.includes(choice))return choice;
+  const custom=typeof data.customPrize==='string'?data.customPrize.trim():'';
+  if(choice==='other' && custom && custom.length<=80)return custom;
+  fail('請選擇獎項，或填入 80 字以內的自訂獎項');
+}
 function expire() {
   for (const [id, room] of rooms) if (Date.now() - room.created > lifetime) rooms.delete(id);
 }
@@ -71,7 +79,7 @@ http.createServer(async(req,res)=>{
       const rank=startMode==='rank'?data.rank:1;
       if(!['joined','random'].includes(seating)||!['cw','ccw'].includes(direction)||
         !['first','rank','random'].includes(startMode)||!Number.isSafeInteger(rank)||rank<1) fail('請確認房間設定，順位須為正整數');
-      rooms.set(id,{seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map([[user,0]]),minutes:data.minutes,phase:'waiting',players:new Map()});
+      rooms.set(id,{prize:readPrize(data),seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map([[user,0]]),minutes:data.minutes,phase:'waiting',players:new Map()});
       return send({id});
     }
     const match=/^\/rooms\/([0-9a-f]{16})(?:\/(qr|start|vote|spin))?$/.exec(url.pathname);
@@ -100,7 +108,7 @@ http.createServer(async(req,res)=>{
       }else fail('此階段無法執行這個操作。',409);
     }else if(action || req.method!=='GET') fail('無效操作');
     const reveal=['closed','spin'].includes(room.phase);
-    send({host,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
+    send({host,prize:room.prize,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
       mine:room.players.get(user),seating:room.seating,startMode:room.startMode,rank:room.rank,players:reveal?room.seats:[],first:room.first,direction:room.direction,spinAt:room.spinAt});
   }catch(e){send({error:e.status?e.message:'無法處理要求，請稍後再試。'},'application/json',e.status||400);}
 }).listen(process.env.PORT||3000,'0.0.0.0');
