@@ -77,9 +77,10 @@ http.createServer(async(req,res)=>{
       if(![1,2,3,5,10].includes(data.minutes)) fail('請選擇 1、2、3、5 或 10 分鐘');
       const id=randomBytes(8).toString('hex');
       const {seating='joined',direction='cw',startMode='first'}=data;
-      const {hostParticipates=true}=data;
-      if(typeof hostParticipates!=='boolean') fail('請選擇房主身分');
-      const hostRole=data.hostRole??(hostParticipates?'player':'controller');
+      const {hostParticipates}=data;
+      if(hostParticipates!==undefined && typeof hostParticipates!=='boolean') fail('請選擇房主身分');
+      const legacyRole=hostParticipates?'player':'controller';
+      const hostRole=data.hostRole??(hostParticipates===undefined?'contributor':legacyRole);
       if(!['player','controller','contributor'].includes(hostRole)) fail('請選擇房主身分');
       const rank=startMode==='rank'?data.rank:1;
       if(!['joined','random'].includes(seating)||!['cw','ccw'].includes(direction)||
