@@ -36,7 +36,7 @@ li.current{background:#fff0cc}.winner{box-shadow:inset 4px 0 #cb831e}a{color:var
 @media(max-width:420px){.settings{grid-template-columns:minmax(0,1fr);gap:12px}header{margin-bottom:16px}.wheelmark{width:45px}}
 </style><main><header><span class="wheelmark" aria-hidden="true"></span><h1>數支轉盤</h1></header>
 <section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><div class="settings"><label>抽獎獎項 <select id="prize"><option value="一條龍">1. 一條龍</option><option value="100英鎊">2. 100英鎊</option><option value="100歐元">3. 100歐元</option><option value="100美金">4. 100美金</option><option value="櫻花鉤吻鮭">5. 櫻花鉤吻鮭</option><option value="四個小朋友">6. 四個小朋友</option><option value="other">7. 其他</option></select></label>
-<div id="customPrizeBox" hidden><label>自訂獎項 <input id="customPrize" maxlength="80" placeholder="請填入獎項名稱" required></label></div><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3">3 分鐘</option><option value="5">5 分鐘</option><option value="10">10 分鐘</option></select></label><label>房主身分 <select id="hostRole"><option value="player">主控並參加數支</option><option value="controller">只當主控者</option></select></label><label>轉盤座位 <select id="seating"><option value="joined">按照加入順序</option><option value="random">亂數隨機順序</option></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><label>起數人 <select id="startMode"><option value="first">第一順位加入的人</option><option value="rank">指定加入順位</option><option value="random">隨機抽一位參加者</option></select></label>
+<div id="customPrizeBox" hidden><label>自訂獎項 <input id="customPrize" maxlength="80" placeholder="請填入獎項名稱" required></label></div><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3">3 分鐘</option><option value="5">5 分鐘</option><option value="10">10 分鐘</option></select></label><label>房主身分 <select id="hostRole"><option value="player">主控並參加數支</option><option value="controller">只當主控者</option><option value="contributor">主控可出指，但不參加抽獎</option></select></label><label>轉盤座位 <select id="seating"><option value="joined">按照加入順序</option><option value="random">亂數隨機順序</option></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><label>起數人 <select id="startMode"><option value="first">第一順位加入的人</option><option value="rank">指定加入順位</option><option value="random">隨機抽一位參加者</option></select></label>
 <div id="rankBox" hidden><label>第幾順位 <input id="rank" type="number" min="1" step="1" value="1" required></label><small>只計已出指者。若人數不足，從第一順位開始。</small></div></div><p><button id="create">建立房間</button></p></section>
 <div id="game" hidden><details id="share"><summary>邀請朋友加入</summary><img id="qr" alt="房間 QR Code"><input readonly id="invite" aria-label="房間連結"><button id="copy">複製房間連結</button></details>
 <section><h2 id="phase"></h2><p id="roomPrize"></p><p id="timer"></p><p id="rules"></p><p id="count"></p><button hidden id="start">開始倒數</button>
@@ -62,7 +62,7 @@ $('create').onclick=async()=>{try{
   $('customPrize').setCustomValidity($('customPrize').value.trim()?'':'請填入獎項名稱');
   if(!$('customPrize').reportValidity())return;
  }
- if($('startMode').value==='rank'&&!$('rank').reportValidity())return;$('create').disabled=true;const r=await api('/rooms',{hostParticipates:$('hostRole').value==='player',prize:$('prize').value,customPrize:$('customPrize').value.trim(),minutes:Number($('minutes').value),seating:$('seating').value,direction:$('direction').value,startMode:$('startMode').value,rank:Number($('rank').value)});location.search='?room='+r.id}catch(e){showError(e);$('create').disabled=false}};
+ if($('startMode').value==='rank'&&!$('rank').reportValidity())return;$('create').disabled=true;const r=await api('/rooms',{hostRole:$('hostRole').value,prize:$('prize').value,customPrize:$('customPrize').value.trim(),minutes:Number($('minutes').value),seating:$('seating').value,direction:$('direction').value,startMode:$('startMode').value,rank:Number($('rank').value)});location.search='?room='+r.id}catch(e){showError(e);$('create').disabled=false}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('copy').textContent='已複製'}catch{$('invite').select();$('copy').textContent='請複製已選取的連結'}};
 async function act(action,body){
  if(busy)return;busy=true;revision++;
@@ -86,7 +86,7 @@ async function scheduleMusic(s){
  if(!chosenTrack||preparedSpin===s.spinAt)return;
  preparedSpin=s.spinAt;
  const order=[chosenTrack,...tracks.filter(track=>track!==chosenTrack)];
- const finish=s.spinAt+(s.players.reduce((sum,p)=>sum+p.value,0)-1)*460;
+ const finish=s.spinAt+(s.total-1)*460;
  try{
   let cursor=s.spinAt,i=0;
   while(cursor<finish){
@@ -127,7 +127,12 @@ function apply(s){
   const who=s.players[s.first];
   $('rules').textContent+='｜'+(s.rank>s.count?'人數不足，改由':'從')+who.name+'（加入順位 '+who.joinRank+'）開始';
  }
- $('count').textContent='已有 '+s.count+' 人出指';
+ $('count').textContent='已有 '+s.votes+' 人出指';
+ if(s.hostRole==='contributor'){
+  $('rules').textContent+=' · 房主可出指，但不參加抽獎';
+  $('count').textContent+='，抽獎人數 '+s.count+' 人';
+  if(s.hostValue)$('count').textContent+='（總指數含房主 '+s.hostValue+' 指）';
+ }
  $('start').hidden=!(s.host&&s.phase==='waiting');
  const controllerOnly=s.host && s.hostParticipates===false;
  if(s.hostParticipates===false)$('rules').textContent+=' · 房主只當主控者';
@@ -135,7 +140,7 @@ function apply(s){
  $('mine').textContent=s.mine?'你已出 '+s.mine.value+' 指':(s.phase==='waiting'?'等房主開始 '+s.minutes+' 分鐘倒數。':'');
  $('board').hidden=!s.players.length;
  $('spin').hidden=!(s.host&&s.phase==='closed'&&s.count);
- if(s.phase==='closed'&&!s.count)$('mine').textContent='本輪無人出指，請回首頁開新房。';
+ if(s.phase==='closed'&&!s.count)$('mine').textContent=s.votes?'本輪只有房主出指，無可抽獎人員。請回首頁開新房。':'本輪無人出指，請回首頁開新房。';
  if(s.players.length && boardKey!==JSON.stringify(s.players)){
   boardKey=JSON.stringify(s.players);s.players.forEach((p,i)=>{
    const li=document.createElement('li');li.textContent=p.name+'　'+p.value+' 指（加入順位 '+p.joinRank+'）';$('list').append(li);
@@ -160,7 +165,7 @@ function tick(){
  if(!state)return;const s=state,now=Date.now()+delta;
  $('timer').textContent=s.phase==='open'?'剩餘 '+Math.max(0,Math.ceil((s.end-now)/1000))+' 秒':'';
  if(!s.players.length)return;
- const total=s.players.reduce((v,p)=>v+p.value,0);
+ const total=s.total;
  if(s.phase==='spin'){
   if(s.host)scheduleMusic(s);
   if(!frame) animate();
@@ -233,7 +238,7 @@ function launchWinnerFireworks(){
 
 function animate(){
  frame=0;
- const s=state,total=s.players.reduce((sum,p)=>sum+p.value,0);
+ const s=state,total=s.total;
  const elapsed=Math.max(lastProgress*460,Date.now()+delta-s.spinAt);
  const pos=position(s.first,s.count,total,s.direction,elapsed);
  lastProgress=pos.progress;
