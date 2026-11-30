@@ -1,15 +1,15 @@
 <!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>數支轉盤</title><style>
-*{box-sizing:border-box}body{margin:0;color:#233e34;background:#f5f0e5;font:17px/1.55 system-ui,sans-serif}main{width:min(100%,540px);margin:auto;padding:32px 18px}h1{margin:0 0 16px;font-size:2.4rem;letter-spacing:.08em}h2{font-size:1.2rem;margin:0 0 12px}section,details{border:1px solid #d9d3c4;background:#fffdf6;padding:18px;border-radius:18px;margin-bottom:14px}button,input,select{font:inherit;padding:9px;border:1px solid #acae9d;border-radius:8px;max-width:100%}button{background:#22513e;color:white;cursor:pointer}button:disabled{opacity:.5}form>*{margin:4px 0}label{display:block}#invite{width:100%;margin:10px 0}img{display:block;width:160px;margin:8px auto}canvas{width:100%;height:auto}#timer,#result{font-weight:bold;color:#8d4728}#err{color:#93361c}a{color:#235640}li.current{background:#f6d795}ol{padding-left:2em}p{margin:8px 0}small{color:#55675a}
+*{box-sizing:border-box}body{margin:0;color:#233e34;background:#f5f0e5;font:clamp(1.25rem,1.7vw,1.5rem)/1.55 system-ui,sans-serif}main{width:min(100%,540px);margin:auto;padding:32px 18px}h1{margin:0 0 16px;font-size:2.4rem;letter-spacing:.08em}h2{font-size:1.2rem;margin:0 0 12px}section,details{border:1px solid #d9d3c4;background:#fffdf6;padding:18px;border-radius:18px;margin-bottom:14px}button,input,select{font:inherit;padding:9px;border:1px solid #acae9d;border-radius:8px;max-width:100%}button{background:#22513e;color:white;cursor:pointer}button:disabled{opacity:.5}form>*{margin:4px 0}label{display:block}#invite{width:100%;margin:10px 0}img{display:block;width:160px;margin:8px auto}canvas{width:100%;height:auto}#timer,#result{font-weight:bold;color:#8d4728}#err{color:#93361c}a{color:#235640}li.current{background:#f6d795}ol{padding-left:2em}p{margin:8px 0}small{color:#55675a}
 .dial{position:relative}.dial canvas{display:block}#needle{position:absolute;inset:0;pointer-events:none}#needle:before{content:"";position:absolute;left:47%;width:6%;top:23%;height:29%;background:#224736;clip-path:polygon(50% 0,100% 100%,0 100%)}#needle:after{content:"";position:absolute;left:46%;top:46%;width:8%;height:8%;border-radius:50%;background:#224736}#home label{margin:12px 0}#rank{width:7em}#winnerFireworks{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1000}.winner{font-weight:700;box-shadow:inset 4px 0 #b96c14}
 :root{--ink:#29274a;--muted:#645f78;--violet:#5943a4;--line:#ddd9e9}
 body{color:var(--ink);font-family:"DM Sans","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:radial-gradient(ellipse at 0 5%,#fce2d4 0,transparent 47%),radial-gradient(ellipse at 100% 45%,#dcefee 0,transparent 48%),#f3f0fa;min-height:100vh}
-main{width:min(100%,660px);padding:clamp(20px,6vw,64px) clamp(14px,4vw,28px)}
+main{width:min(100%,920px);padding:clamp(20px,6vw,64px) clamp(14px,4vw,28px)}
 header{display:flex;align-items:center;gap:16px;margin-bottom:24px}
-h1{color:#30234d;margin:0;letter-spacing:.06em;font-size:clamp(2rem,6vw,3rem);line-height:1.15}
+h1{color:#30234d;margin:0;letter-spacing:.06em;font-size:clamp(2.5rem,6vw,3.75rem);line-height:1.15}
 .wheelmark{width:54px;aspect-ratio:1;border:3px solid #383051;border-radius:50%;position:relative;background:conic-gradient(from -30deg,#f6b44e 60deg,#9ddbc9 0 120deg,#aebfee 0 180deg,#c0a1e8 0 240deg,#f3aad0 0 300deg,#faaf93 0);box-shadow:0 3px 0 #30234d}
 .wheelmark:after{content:"";position:absolute;inset:14% 41% 41%;background:#383051;clip-path:polygon(50% 0,100% 100%,0 100%);transform:rotate(26deg);transform-origin:center bottom}
 section,details{background:#fffdfb;border:1px solid #dcd7e4;border-radius:22px;padding:clamp(18px,4vw,32px);box-shadow:0 6px 20px #3623550c;margin-bottom:18px}
-h2{font-size:1.45rem;letter-spacing:.03em;color:#393056}
+h2{font-size:clamp(1.75rem,3.5vw,2.15rem);letter-spacing:.03em;color:#393056}
 #home>p:first-of-type,#rules,small{color:var(--muted)}
 .settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px;margin:22px 0}
 .settings>label:first-child,#customPrizeBox,#rankBox{grid-column:1/-1}
@@ -23,10 +23,16 @@ button{border:0;border-radius:12px;padding:11px 20px;background:linear-gradient(
 #qr{background:white;padding:4px;border-radius:10px}
 #roomPrize:not(:empty),#result:not(:empty){padding:10px 14px;background:#fff1d9;color:#764112;border-radius:12px;font-weight:700;overflow-wrap:anywhere}
 #timer{color:#8c3b63;font-variant-numeric:tabular-nums}#mine{color:#236253}
-.dial{border-radius:50%;background:radial-gradient(circle,#fffdf8 64%,#f8de96 65%,#fff5cd 68%,#745783 69%,#49365c 70%,transparent 71%);filter:drop-shadow(0 5px 5px #35294a22);margin:12px auto;max-width:460px}
+.dial{border-radius:50%;background:radial-gradient(circle,#fffdf8 64%,#f8de96 65%,#fff5cd 68%,#745783 69%,#49365c 70%,transparent 71%);filter:drop-shadow(0 5px 5px #35294a22);margin:12px auto;max-width:760px}
 #needle:before{background:#413052}#needle:after{background:#ffd986;border:4px solid #443351}
 #list{padding-left:2.3em}#list li{padding:6px 10px;border-radius:8px;overflow-wrap:anywhere}#list li::marker{color:#695784;font-weight:700}
 li.current{background:#fff0cc}.winner{box-shadow:inset 4px 0 #cb831e}a{color:var(--violet)}
+#roomPrize,#result,#timer{font-size:1.14em}
+@media(max-width:600px){
+ main{padding-inline:10px}
+ #board{padding-inline:9px}
+ .settings{grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:420px){.settings{grid-template-columns:minmax(0,1fr);gap:12px}header{margin-bottom:16px}.wheelmark{width:45px}}
 </style><main><header><span class="wheelmark" aria-hidden="true"></span><h1>數支轉盤</h1></header>
 <section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><div class="settings"><label>抽獎獎項 <select id="prize"><option value="一條龍">1. 一條龍</option><option value="100英鎊">2. 100英鎊</option><option value="100歐元">3. 100歐元</option><option value="100美金">4. 100美金</option><option value="櫻花鉤吻鮭">5. 櫻花鉤吻鮭</option><option value="四個小朋友">6. 四個小朋友</option><option value="other">7. 其他</option></select></label>
@@ -142,7 +148,7 @@ function draw(index){
  state.players.forEach((p,i)=>{
   const a=i*angle-Math.PI/2;c.beginPath();c.moveTo(0,0);c.arc(0,0,365,a-angle/2,a+angle/2);c.closePath();
   c.fillStyle=i===index?'#ffbd47':['#a8e2d3','#ffc5b6','#c7bdf2','#b3d7ff','#f5bdd8','#c8e4a6'][i%6];c.fill();c.strokeStyle='#fffdf6';c.stroke();
-  c.fillStyle='#213d31';c.textAlign='center';c.textBaseline='middle';c.font='bold '+Math.max(12,Math.min(44,1300/n))+'px sans-serif';
+  c.fillStyle='#213d31';c.textAlign='center';c.textBaseline='middle';c.font='bold '+Math.max(14,Math.min(58,1500/n))+'px sans-serif';
   c.fillText(p.name,265*Math.cos(a),265*Math.sin(a),Math.min(210,1400/n));
   $('list').children[i].classList.toggle('current',i===index);
  });
