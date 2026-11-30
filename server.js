@@ -56,7 +56,7 @@ http.createServer(async(req,res)=>{
     const user=cookie?.[1]||randomUUID();
     if(!cookie && !url.pathname.endsWith('/qr')) res.setHeader('Set-Cookie','finger='+user+'; Path=/; HttpOnly; SameSite=Lax'+(req.headers['x-forwarded-proto']==='https'?'; Secure':''));
     if(post && url.pathname==='/rooms'){
-      if(![1,3].includes(data.minutes)) fail('請選擇 1 或 3 分鐘');
+      if(![1,2,3,5,10].includes(data.minutes)) fail('請選擇 1、2、3、5 或 10 分鐘');
       const id=randomBytes(8).toString('hex');
       const {seating='joined',direction='cw',startMode='first'}=data;
       const rank=startMode==='rank'?data.rank:1;
