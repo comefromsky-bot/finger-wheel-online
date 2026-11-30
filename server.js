@@ -76,18 +76,20 @@ http.createServer(async(req,res)=>{
       if(![1,2,3,5,10].includes(data.minutes)) fail('請選擇 1、2、3、5 或 10 分鐘');
       const id=randomBytes(8).toString('hex');
       const {seating='joined',direction='cw',startMode='first'}=data;
+      const {hostParticipates=true}=data;
+      if(typeof hostParticipates!=='boolean') fail('請選擇房主身分');
       const rank=startMode==='rank'?data.rank:1;
       if(!['joined','random'].includes(seating)||!['cw','ccw'].includes(direction)||
         !['first','rank','random'].includes(startMode)||!Number.isSafeInteger(rank)||rank<1) fail('請確認房間設定，順位須為正整數');
-      rooms.set(id,{prize:readPrize(data),seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map([[user,0]]),minutes:data.minutes,phase:'waiting',players:new Map()});
+      rooms.set(id,{hostParticipates,prize:readPrize(data),seating,direction,startMode,rank,created:Date.now(),owner:user,order:new Map(hostParticipates?[[user,0]]:[]),minutes:data.minutes,phase:'waiting',players:new Map()});
       return send({id});
     }
     const match=/^\/rooms\/([0-9a-f]{16})(?:\/(qr|start|vote|spin))?$/.exec(url.pathname);
     const room=match && rooms.get(match[1]);
     if(!room) fail('找不到房間，請回首頁重新開房。',404);
     const action=match[2],host=room.owner===user;
-    if(!post && !action && room.phase==='open' && !room.order.has(user)) room.order.set(user,room.order.size);
-    if(!post && !action && room.phase==='waiting' && !room.order.has(user)) room.order.set(user,room.order.size);
+    const canVote=!host||room.hostParticipates;
+    if(!post && !action && canVote && ['open','waiting'].includes(room.phase) && !room.order.has(user)) room.order.set(user,room.order.size);
     if(room.phase==='open' && Date.now()>=room.end) closeRoom(room);
     if(!post && action==='qr'){
       const address=url.searchParams.get('url')||'';
@@ -98,6 +100,7 @@ http.createServer(async(req,res)=>{
       if(action==='start' || action==='spin'){if(!host) fail('僅房主可操作',403);}
       if(action==='start' && room.phase==='waiting'){room.end=Date.now()+60000*room.minutes;room.phase='open';}
       else if(action==='vote' && room.phase==='open'){
+        if(!canVote) fail('房主本輪只擔任主控者',403);
         const name=String(data.name||'').trim();
         if(!name || name.length>20 || !Number.isInteger(data.value) || data.value<1 || data.value>5) fail('請輸入暱稱並選擇 1～5 指');
         if(!room.order.has(user)) room.order.set(user,room.order.size);
@@ -108,7 +111,7 @@ http.createServer(async(req,res)=>{
       }else fail('此階段無法執行這個操作。',409);
     }else if(action || req.method!=='GET') fail('無效操作');
     const reveal=['closed','spin'].includes(room.phase);
-    send({host,prize:room.prize,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
+    send({host,hostParticipates:room.hostParticipates,prize:room.prize,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
       mine:room.players.get(user),seating:room.seating,startMode:room.startMode,rank:room.rank,players:reveal?room.seats:[],first:room.first,direction:room.direction,spinAt:room.spinAt});
   }catch(e){send({error:e.status?e.message:'無法處理要求，請稍後再試。'},'application/json',e.status||400);}
 }).listen(process.env.PORT||3000,'0.0.0.0');
