@@ -57,7 +57,7 @@ function draw(index){
   const a=i*angle-Math.PI/2;c.beginPath();c.moveTo(0,0);c.arc(0,0,365,a-angle/2,a+angle/2);c.closePath();
   c.fillStyle=i===index?'#efad4e':['#bed6c6','#ede0bf','#d0dce0'][i%3];c.fill();c.strokeStyle='#fffdf6';c.stroke();
   c.fillStyle='#213d31';c.textAlign='center';c.textBaseline='middle';c.font='bold '+Math.max(12,Math.min(44,1300/n))+'px sans-serif';
-  c.fillText(n<=8&&p.name.length<=4?p.name:String(i+1),265*Math.cos(a),265*Math.sin(a),Math.min(210,1400/n));
+  c.fillText(p.name,265*Math.cos(a),265*Math.sin(a),Math.min(210,1400/n));
   $('list').children[i].classList.toggle('current',i===index);
  });
  c.restore();
