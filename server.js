@@ -1,0 +1,75 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const { randomUUID, randomBytes } = require('node:crypto');
+const QRCode = require('./qr');
+const page = fs.readFileSync(__dirname + '/index.html');
+const rooms = new Map();
+const lifetime = 6 * 3600000;
+function expire() {
+  for (const [id, room] of rooms) if (Date.now() - room.created > lifetime) rooms.delete(id);
+}
+setInterval(expire, 60000).unref();
+function fail(message, status=400) { throw Object.assign(new Error(message), {status}); }
+function qrSvg(url) {
+  const code = new QRCode(-1, 1);
+  code.addData(url);
+  code.make();
+  const path = code.modules.flatMap((row,y)=>row.map((on,x)=>on ? 'M'+(x+4)+' '+(y+4)+'h1v1h-1z' : '')).join('');
+  const size = code.modules.length+8;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+size+' '+size+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="'+path+'"/></svg>';
+}
+http.createServer(async(req,res)=>{
+  const send=(value,type='application/json',status=200)=>{
+    res.writeHead(status,{'content-type':type,'cache-control':'no-store','x-content-type-options':'nosniff'});
+    res.end(type==='application/json'?JSON.stringify(value):value);
+  };
+  try {
+    const url=new URL(req.url,'http://localhost');
+    if(req.method==='GET' && url.pathname==='/') return send(page,'text/html; charset=utf-8');
+    const post=req.method==='POST';
+    let data={};
+    if(post){
+      if(req.headers['content-type']!=='application/json') fail('格式錯誤');
+      let bytes=0, chunks=[];
+      for await (const chunk of req){ bytes+=chunk.length;if(bytes>2048) fail('資料太長');chunks.push(chunk); }
+      data=JSON.parse(Buffer.concat(chunks).toString());
+    }
+    const cookie=(req.headers.cookie||'').match(/(?:^|; *)finger=([a-f0-9-]{36})(?:;|$)/);
+    const user=cookie?.[1]||randomUUID();
+    if(!cookie && !url.pathname.endsWith('/qr')) res.setHeader('Set-Cookie','finger='+user+'; Path=/; HttpOnly; SameSite=Lax'+(req.headers['x-forwarded-proto']==='https'?'; Secure':''));
+    if(post && url.pathname==='/rooms'){
+      if(![1,3].includes(data.minutes)) fail('請選擇 1 或 3 分鐘');
+      const id=randomBytes(8).toString('hex');
+      rooms.set(id,{created:Date.now(),owner:user,order:new Map([[user,0]]),minutes:data.minutes,phase:'waiting',players:new Map()});
+      return send({id});
+    }
+    const match=/^\/rooms\/([0-9a-f]{16})(?:\/(qr|start|vote|spin))?$/.exec(url.pathname);
+    const room=match && rooms.get(match[1]);
+    if(!room) fail('找不到房間，請回首頁重新開房。',404);
+    const action=match[2],host=room.owner===user;
+    if(!post && !action && room.phase==='open' && !room.order.has(user)) room.order.set(user,room.order.size);
+    if(!post && !action && room.phase==='waiting' && !room.order.has(user)) room.order.set(user,room.order.size);
+    if(room.phase==='open' && Date.now()>=room.end) room.phase='closed';
+    if(!post && action==='qr'){
+      const address=url.searchParams.get('url')||'';
+      if(address.length>350 || !/^https?:\/\//.test(address)) fail('網址錯誤');
+      return send(qrSvg(address),'image/svg+xml');
+    }
+    if(post){
+      if(action==='start' || action==='spin'){if(!host) fail('僅房主可操作',403);}
+      if(action==='start' && room.phase==='waiting'){room.end=Date.now()+60000*room.minutes;room.phase='open';}
+      else if(action==='vote' && room.phase==='open'){
+        const name=String(data.name||'').trim();
+        if(!name || name.length>20 || !Number.isInteger(data.value) || data.value<1 || data.value>5) fail('請輸入暱稱並選擇 1～5 指');
+        if(!room.order.has(user)) room.order.set(user,room.order.size);
+        if(!room.players.has(user)) room.players.set(user,{name,value:data.value});
+      }else if(action==='spin' && room.phase==='closed'){
+        if(!Number.isInteger(data.first)||data.first<0||data.first>=room.players.size) fail('請選擇起點');
+        room.first=data.first;room.spinAt=Date.now()+1200;room.phase='spin';
+      }else fail('此階段無法執行這個操作。',409);
+    }else if(action || req.method!=='GET') fail('無效操作');
+    const reveal=['closed','spin'].includes(room.phase);
+    send({host,phase:room.phase,minutes:room.minutes,end:room.end,now:Date.now(),count:room.players.size,
+      mine:room.players.get(user),players:reveal?[...room.order.keys()].filter(key=>room.players.has(key)).map(key=>room.players.get(key)):[],first:room.first,spinAt:room.spinAt});
+  }catch(e){send({error:e.status?e.message:'無法處理要求，請稍後再試。'},'application/json',e.status||400);}
+}).listen(process.env.PORT||3000,'0.0.0.0');
