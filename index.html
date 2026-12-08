@@ -34,6 +34,10 @@ li.current{background:#fff0cc}.winner{box-shadow:inset 4px 0 #cb831e}a{color:var
  .settings{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:420px){.settings{grid-template-columns:minmax(0,1fr);gap:12px}header{margin-bottom:16px}.wheelmark{width:45px}}
+
+.winner-announcement{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;pointer-events:none;width:max-content;max-width:90vw;text-align:center;padding:.65em 1.15em;border:2px solid #ffd987;border-radius:20px;background:#382445f2;color:#fff7dd;box-shadow:0 0 40px #ffb64270}
+.winner-announcement span,.winner-announcement strong{display:block}
+.winner-announcement strong{font-size:clamp(2.25rem,8vw,6rem);line-height:1.15;overflow-wrap:anywhere;color:#ffe29c}
 </style><main><header><span class="wheelmark" aria-hidden="true"></span><h1>數支轉盤</h1></header>
 <section id="home" hidden><h2>建立房間</h2><p>邀朋友各出 1～5 指，加總後沿房主選的方向數，看看最後指到誰。</p><div class="settings"><label>抽獎獎項 <select id="prize"><option value="一條龍">1. 一條龍</option><option value="100英鎊">2. 100英鎊</option><option value="100歐元">3. 100歐元</option><option value="100美金">4. 100美金</option><option value="櫻花鉤吻鮭">5. 櫻花鉤吻鮭</option><option value="四個小朋友">6. 四個小朋友</option><option value="other">7. 其他</option></select></label>
 <div id="customPrizeBox" hidden><label>自訂獎項 <input id="customPrize" maxlength="80" placeholder="請填入獎項名稱" required></label></div><label>出指時間 <select id="minutes"><option value="1">1 分鐘</option><option value="2">2 分鐘</option><option value="3">3 分鐘</option><option value="5">5 分鐘</option><option value="10">10 分鐘</option></select></label><label>房主身分 <select id="hostRole"><option value="player">主控並參加數支</option><option value="controller">只當主控者</option><option value="contributor" selected>主控可出指，但不參加抽獎</option></select></label><label>轉盤座位 <select id="seating"><option value="joined">按照加入順序</option><option value="random">亂數隨機順序</option></select></label><label>旋轉方向 <select id="direction"><option value="cw">↻ 順時針</option><option value="ccw">↺ 逆時針</option></select></label><label>起數人 <select id="startMode"><option value="first">第一順位加入的人</option><option value="rank">指定加入順位</option><option value="random">隨機抽一位參加者</option></select></label>
@@ -86,7 +90,7 @@ async function scheduleMusic(s){
  if(!chosenTrack||preparedSpin===s.spinAt)return;
  preparedSpin=s.spinAt;
  const order=[chosenTrack,...tracks.filter(track=>track!==chosenTrack)];
- const finish=s.spinAt+(s.total-1)*460;
+ const finish=s.spinAt+spinDuration(s.total);
  try{
   let cursor=s.spinAt,i=0;
   while(cursor<finish){
@@ -175,19 +179,35 @@ function tick(){
   $('result').textContent='共 '+total+' 指，起點算第 1 下。';
  }
 }
-let frame=0,lastProgress=0;
+let frame=0,lastElapsed=0;
+function spinDuration(total){
+ return Math.max(10000,Math.min(15000,(total-1)*460));
+}
 function position(first,count,total,direction,elapsed){
- const progress=Math.max(0,Math.min(total-1,elapsed/460));
+ const duration=spinDuration(total);
+ const time=Math.max(0,Math.min(1,elapsed/duration));
+ const progress=(total-1)*time;
  const landed=Math.floor(progress), fraction=progress-landed;
  const sign=direction==='ccw'?-1:1;
  const eased=fraction*fraction*(3-2*fraction);
  const index=((first+sign*landed)%count+count)%count;
- return {progress,index,angle:(first+sign*(landed+eased))*360/count,step:landed+1};
+ return {progress,index,angle:(first+sign*(total===1?time:landed+eased))*360/count,step:landed+1};
 }
 
 let celebrated=false;
-function launchWinnerFireworks(){
- if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+function launchWinnerFireworks(name){
+ if(document.hidden)return;
+ const banner=document.createElement('div');
+ banner.className='winner-announcement';
+ banner.setAttribute('aria-hidden','true');
+ const label=document.createElement('span');
+ label.textContent='恭喜中獎';
+ const winner=document.createElement('strong');
+ winner.textContent=name;
+ banner.append(label,winner);
+ document.body.append(banner);
+ setTimeout(()=>banner.remove(),4400);
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const canvas=document.createElement('canvas');
  canvas.id='winnerFireworks';
  canvas.setAttribute('aria-hidden','true');
@@ -239,20 +259,21 @@ function launchWinnerFireworks(){
 function animate(){
  frame=0;
  const s=state,total=s.total;
- const elapsed=Math.max(lastProgress*460,Date.now()+delta-s.spinAt);
+ const elapsed=Math.max(lastElapsed,Date.now()+delta-s.spinAt);
+ const finished=elapsed>=spinDuration(total);
  const pos=position(s.first,s.count,total,s.direction,elapsed);
- lastProgress=pos.progress;
+ lastElapsed=elapsed;
  draw(pos.index);
  $('needle').style.transform='rotate('+pos.angle+'deg)';
  const dir=s.direction==='ccw'?'↺ 逆時針':'↻ 順時針';
- const message=dir+' · '+(pos.step===total?'最後指到':'第 '+pos.step+' 下 · ')+s.players[pos.index].name+(pos.step===total&&s.prize?'，獲得「'+s.prize+'」':'')+'（共 '+total+' 指）';
+ const message=dir+' · '+(finished?'最後指到':'第 '+pos.step+' 下 · ')+s.players[pos.index].name+(finished&&s.prize?'，獲得「'+s.prize+'」':'')+'（共 '+total+' 指）';
  if($('result').textContent!==message)$('result').textContent=message;
- if(Date.now()+delta>=s.spinAt && pos.step===total && !celebrated){
+ if(finished && !celebrated){
   celebrated=true;
   $('list').children[pos.index].classList.add('winner');
-  launchWinnerFireworks();
+  launchWinnerFireworks(s.players[pos.index].name);
  }
- if(pos.step<total)frame=requestAnimationFrame(animate);
+ if(!finished)frame=requestAnimationFrame(animate);
 }
 async function refresh(){
  const rev=revision;
